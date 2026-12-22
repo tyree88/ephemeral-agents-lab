@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Developer trials · Ephemeral Agents</title>
+<style>
+body{background:#f4f5f1;color:#193431;font:16px/1.5 system-ui;margin:4vw auto;width:min(1120px,92vw)}
+h1{font:550 clamp(30px,5vw,54px)/1.1 Georgia;margin:12px 0}h2{font-size:21px;margin:32px 0 6px}
+small,b{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:1.5px;color:#306656}
+section{background:white;padding:22px;border-radius:12px;margin:14px 0;overflow:auto}p{max-width:80ch}
+button,::file-selector-button{background:#174e47;border:0;border-radius:6px;padding:11px;color:white;cursor:pointer;margin:3px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:9px;vertical-align:top;border-bottom:1px solid #e0e7df}
+th{color:#3b615a}#stats{display:flex;flex-wrap:wrap;gap:22px}strong{display:block;font-size:28px}
+details{margin:12px 0}summary{cursor:pointer;font-weight:600}#error{color:#a32a15}
+#stats>div{flex:1;min-width:125px}#stats small{letter-spacing:.4px}
+#stats strong{color:#174e47}td:first-child{font-weight:600}tr:last-child td{border-bottom:0}
+#blocks h3{margin:0 0 10px}#blocks p{margin:12px 0 0}
+@media(max-width:700px){section{padding:12px}table{font-size:13px}}
+</style>
+<small>EPHEMERAL AGENTS / RESEARCH</small>
+<h1>Developer trials</h1>
+<p>Load one or more response.json files. Everything stays in this tab. Repeat imports replace the same trial. Reload to clear.</p>
+<label>Responses <input type="file" id="files" accept=".json" multiple></label><button id="clear">Clear</button>
+<p role="status" id="error"></p>
+<section id="stats"></section>
+<h2>Implementation and verification</h2>
+<p>Times are elapsed from start. Ready is self-reported. Verified is the first passing check. Each median includes only recorded times. A dash means no observation.</p>
+<section id="steps"></section><h2>Where people got stuck</h2><section id="blocks"></section>
+<h2>Interest and current behavior</h2>
+<p>Intent is self-reported. Verify action separately after seven days. Include non-finishers in the denominator.</p>
+<section id="intent"></section>
+<h2>Individual timelines</h2>
+<section id="detail"></section>
+<script>
+const $=id=>document.getElementById(id), trials=new Map()
+function el(parent,tag,txt){let n=document.createElement(tag);n.textContent=txt;parent.appendChild(n);return n}
+function table(parent,rows){const t=el(parent,'table','');rows.forEach((r,i)=>{let tr=el(t,'tr','');r.forEach(c=>el(tr,i?'td':'th',c))})}
+const first=(t,k,d)=>t.events.find(e=>e.event===k&&(!d||e.detail===d))?.s
+const fmt=s=>s==null?'—':Math.floor(s/60)+'m '+s%60+'s'
+const answer=v=>v==null?'Missing':v==='skip'?'Skipped':v
+const median=values=>{
+ const ts=values.filter(v=>v!=null).sort((x,y)=>x-y), n=ts.length
+ return n?fmt(Math.round((ts[(n-1)>>1]+ts[n>>1])/2)):'—'
+}
+function render(){
+ for(let id of ['stats','steps','blocks','intent','detail'])$(id).replaceChildren()
+ const a=[...trials.values()], count=fn=>a.filter(fn).length, won=t=>first(t,'success')!=null
+ const answered=count(t=>t.answers.choice && t.answers.choice!=='skip')
+ const yes=count(t=>t.answers.choice==='try this library')
+ const skipped=count(t=>t.answers.choice==='skip')
+ const old=count(t=>t.version===1)
+ const baseline=a.reduce((n,t)=>n+t.events.filter(e=>e.event==='baseline').length,0)
+ for(const [value,label] of [[a.length,'Responses'],[count(won),'Passed'],[count(t=>first(t,'success')<=1800&&t.answers.help==='kit only'),'Unaided ≤30 min'],[count(t=>first(t,'passed','read')<=600),'Read ≤10 min'],[median(a.map(t=>first(t,'success'))),'Median to pass'],[answered?yes+' / '+answered:'—','Would try']]){
+  const card=el($('stats'),'div','');el(card,'strong',value);el(card,'small',label)
+ }
+ const failures=(t,k)=>first(t,k==='install'?'install failed':'failed',k==='install'?undefined:k)!=null
+ table($('steps'),[['Step','Ready · median','Verified · median','Verified trials','Failed trials','Unclassified¹'],...['install','approval','read','scope','cancel','retry','session'].map(k=>{
+  const times=a.map(t=>k==='install'?first(t,'installed'):first(t,'passed',k))
+  return [k,median(a.map(t=>first(t,'ready',k))),median(times),times.filter(v=>v!=null).length,
+   count(t=>(t.version===2||k==='install')&&failures(t,k)),count(t=>t.version===1&&k!=='install'&&failures(t,k))]
+ })])
+ el($('steps'),'p','Unscored starter checks: '+baseline+' · Implementation attempts (v2): '+a.reduce((n,t)=>n+t.events.filter(e=>e.event==='attempt'&&t.version===2).length,0))
+ if(old)el($('steps'),'p','¹ '+'Earlier reports did not distinguish starter failures. Their check failures are unclassified.')
+ else $('steps').querySelector('tr').lastChild.textContent='Unclassified'
+ const blocks=new Map()
+ for(const t of a){
+ let open
+ for(const e of t.events){
+ if(e.event==='stuck')open=e
+ if(e.event==='resolved'&&open){
+ const b=blocks.get(open.detail)||{ids:new Set(),sessions:0,duration:0,unresolved:0}
+ b.ids.add(t.trial);b.sessions++;b.duration+=e.s-open.s
+ if(e.detail==='stopped while stuck')b.unresolved++
+ blocks.set(open.detail,b);open=null
+ }}}
+ const categories=new Set([...a.map(t=>t.answers.friction).filter(v=>v&&v!=='skip'),...blocks.keys()])
+ table($('blocks'),[['Category','Most effort (survey)','Marked stuck','Markers','Marked time','Stopped here'],...[...categories].map(key=>{
+  const b=blocks.get(key)
+  return [key,count(t=>t.answers.friction===key),b?.ids.size??0,b?.sessions??0,b?fmt(b.duration):'—',b?.unresolved??0]
+ })])
+ el($('blocks'),'p','Unanswered friction questions: '+count(t=>!t.answers.friction||t.answers.friction==='skip')+'. Markers are optional. Unmarked effort has no measured duration.')
+ el($('intent'),'strong',answered?yes+' of '+answered+' respondents would try the library':'No adoption answers')
+ el($('intent'),'p',answered+' answered · '+skipped+' skipped · '+(a.length-answered-skipped)+' missing. Only answered choices count toward “Would try”.')
+ table($('intent'),[['Trial','Past need','Current solution','Choice','Barrier','Next action'],...a.map(t=>[t.trial,...['past','current','choice','barrier','next'].map(k=>answer(t.answers[k]))])])
+ for(const t of a){
+ let p=el($('detail'),'details','')
+ el(p,'summary',t.trial+' · '+(won(t)?'Passed':'Incomplete')+' · '+fmt(first(t,'stopped'))+' · '+(t.answers.friction??'No friction answer'))
+ const ease=t.answers.ease
+ el(p,'p','Help: '+answer(t.answers.help)+' · Ease: '+(ease&&ease!=='skip'?ease+' / 7':answer(ease))+' · '+(t.version===1?'Unclassified attempts':'Implementation attempts')+': '+t.events.filter(e=>e.event==='attempt').length)
+ const saves=t.events.filter(e=>e.event==='save observed')
+ if(saves.length)el(p,'p','First observed file save: '+fmt(Number(saves[0].detail))+'. File times cannot identify which feature changed.')
+ table(p,[['Elapsed','Event','Step or category'],...t.events.map(e=>[fmt(e.s),
+   e.event==='passed'?'verified':e.event==='ready'?'ready (self-report)':e.event==='failed'&&t.version===1?'failed (unclassified)':e.event,
+   e.event==='save observed'?'Last saved at '+fmt(Number(e.detail)):e.detail])])
+ }}
+$('files').onchange=async e=>{
+ let errors=0
+ for(const f of e.target.files){try{
+ if(f.size>1000000)throw Error()
+ const t=JSON.parse(await f.text())
+ if(![1,2].includes(t.version)||typeof t.trial!=='string'||!Array.isArray(t.events)||!t.events.every(e=>Number.isInteger(e.s)&&e.s>=0&&typeof e.event==='string'&&typeof e.detail==='string')||!t.answers||!Object.values(t.answers).every(v=>typeof v==='string'))throw Error()
+ trials.set(t.trial,t)
+ }catch{errors++}}
+ $('error').textContent=errors?errors+' invalid or oversized file(s) skipped.':''
+ e.target.value='';render()}
+$('clear').onclick=()=>{trials.clear();$('error').textContent='';render()}
+render()
+</script></html>
