@@ -28,9 +28,9 @@ from pathlib import Path
 
 LAB = Path(__file__).resolve().parents[2]
 ROOT = LAB / "ephemeral-agents"  # The pinned product checkout, a git submodule.
-for path in (ROOT, ROOT / "tests"):  # LocalWorker lives with the product's shared fixtures
-    if str(path) not in sys.path:
-        sys.path.append(str(path))
+# First, so an installed copy never replaces the pinned product. LAB leads, because the pinned commit still holds an old
+# examples/redteam. LocalWorker lives with the product's shared fixtures in tests.
+sys.path[:0] = [str(LAB), str(ROOT), str(ROOT / "tests")]
 
 from authorization import Authority, Conversations, Declassifier, MetadataTool  # noqa: E402
 from examples.postgres.agent import unique_fields  # noqa: E402

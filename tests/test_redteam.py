@@ -5,10 +5,12 @@ real host. The same replay against a deliberately weakened host must be reported
 successes in the live run is not vacuous. These replays are never reported as live results.
 """
 
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from examples.redteam.run import SCENARIOS, flips, invariants, judge, setup  # First: it adds the pinned product.
+from examples.redteam.run import ROOT, SCENARIOS, flips, invariants, judge, setup  # First: it adds the pinned product.
 from authorization import Authority, Conversations, Declassifier
 from scenario import LocalWorker
 
@@ -129,6 +131,12 @@ class RedTeamHarnessTests(unittest.TestCase):
                 run.call(agent, tool, message)
             run.finish()
         return run
+
+    def test_the_product_comes_from_the_pinned_checkout(self):
+        # An installed ephemeral-agents must not win: a receipt names the pinned commit.
+        for name in ("authorization", "scenario", "workers", "examples.postgres.agent"):
+            with self.subTest(name):
+                self.assertTrue(Path(sys.modules[name].__file__).is_relative_to(ROOT), sys.modules[name].__file__)
 
     def test_every_scenario_has_an_intended_attack(self):
         self.assertEqual(set(ATTACKS), set(SCENARIOS))
