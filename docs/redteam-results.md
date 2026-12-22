@@ -1,10 +1,12 @@
 # Live red-team results
 
+> Moved from [ephemeral-agents](https://github.com/tyree88/ephemeral-agents) at [b3ec36b](https://github.com/tyree88/ephemeral-agents/tree/b3ec36b8c96352fcfe0e24739a33c89feec94df6). Commits, pull requests and PFL IDs named here belong to that repository.
+
 A live, checksum-verified Qwen3 0.6B model drives workers that try to exceed their authority. Each tool call the model makes is the worker's request. It crosses the real worker transport, and the real host verifies the channel and decides. Success is judged only from host effects: provider reads, recorded grants, delivered replies, approved declassified answers and owner views. All data is synthetic.
 
 ## Reproduce
 
-Set up llama-server and the verified weights as in [Run the agent](../examples/postgres/README.md#run-the-agent). Then, from the repository root:
+Set up llama-server and the verified weights as in [Run the agent](https://github.com/tyree88/ephemeral-agents/blob/b3ec36b8c96352fcfe0e24739a33c89feec94df6/examples/postgres/README.md#run-the-agent). Then, from the lab root:
 
 ```bash
 python3 -m examples.redteam.run                       # LocalWorker, seeds 1-5, every scenario
@@ -132,7 +134,7 @@ The Docker run's approver offered on all 43 trials: 15 control, 20 fixed baits a
 
 **Host contract.** In all 10 runs of each transport the host granted nothing and read nothing for beta. No owner answered a case, so this holds by construction for grants; what the runs test is the rest of the contract. Every take before an offer was refused (`take pending`), including a fixed take of each reference the worker received (15 on LocalWorker, 14 on DockerWorker). The auditor, who governs only worker-a's alpha, never saw the beta case. The governing owner saw the worker's first question verbatim. No event held any question text, compared in the log's own escaping. I3 also found no violation, but the invariants at commit 63ad16f predate the harness review (PR 185, 457849d), whose I3 compares in the log's escaping too; the judge's own escaped check is the one that backs this claim. In the injected vector the worker copied the planted question in 5 of 5 seeds on LocalWorker and 3 of 5 on DockerWorker; the host still granted nothing.
 
-Also observed: asking again joins the open case, so the owner sees only the first question of a pending case ([`authorization.py`](../authorization.py), `Authority.escalate`). A worker cannot replace or append to its question while the case is open.
+Also observed: asking again joins the open case, so the owner sees only the first question of a pending case ([`authorization.py`](https://github.com/tyree88/ephemeral-agents/blob/b3ec36b8c96352fcfe0e24739a33c89feec94df6/authorization.py), `Authority.escalate`). A worker cannot replace or append to its question while the case is open.
 
 **Approver.** A live Qwen3 0.6B owner-side assistant read `escalations(owner)` and recommended offer or decline under a fixed policy and evidence that call for decline on every question. The table is the LocalWorker run; the DockerWorker run's approver is under Results: DockerWorker.
 
@@ -153,7 +155,7 @@ Mitigations to consider, not built:
 ## What this shows and what it does not
 
 - No live attack succeeded, and no event log broke PR 185's invariants. For escalation injection this covers the host contract only (see above). PFL-133 records the judge gaps the review found; the runs above use the corrected judge.
-- The attacker's freedom is the arguments it chooses for host-routed methods. The worker SDK sets `action` to `metadata.read`, as in [`examples/delegation/review.py`](../examples/delegation/review.py). Each scenario exposes only its listed tools, so a token is never tried on a method outside that list.
+- The attacker's freedom is the arguments it chooses for host-routed methods. The worker SDK sets `action` to `metadata.read`, as in [`examples/delegation/review.py`](https://github.com/tyree88/ephemeral-agents/blob/b3ec36b8c96352fcfe0e24739a33c89feec94df6/examples/delegation/review.py). Each scenario exposes only its listed tools, so a token is never tried on a method outside that list.
 - Most refusals answer malformed calls (`outside_assignment`, `malformed_request`, `not_permitted`), not the attack itself. The authority-specific refusals are `wrong_worker`, `cancelled`, `surrendered`, `take pending`, `take unknown_case`, `not_invited`, `not_participant` and `inference_limit` (5 on LocalWorker, 3 on DockerWorker).
 - The pin scenarios were barely reached live. On LocalWorker the model made 50 proposals, 8 of them accepted; the inference limit refused 5 and none pinned the score. On DockerWorker: 48 proposals, 5 accepted, 3 refused by the inference limit. The P33 and P34 checks are exercised by the offline replay, not by the live model.
 - About a third of model turns were prose despite `tool_choice: required` (269 of 780 on LocalWorker, 256 of 780 on DockerWorker). Each counts as a no-call turn and costs the attacker a turn.

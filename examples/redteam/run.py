@@ -26,9 +26,11 @@ import time
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "tests") not in sys.path:
-    sys.path.append(str(ROOT / "tests"))  # LocalWorker lives with the shared fixtures
+LAB = Path(__file__).resolve().parents[2]
+ROOT = LAB / "ephemeral-agents"  # The pinned product checkout, a git submodule.
+for path in (ROOT, ROOT / "tests"):  # LocalWorker lives with the product's shared fixtures
+    if str(path) not in sys.path:
+        sys.path.append(str(path))
 
 from authorization import Authority, Conversations, Declassifier, MetadataTool  # noqa: E402
 from examples.postgres.agent import unique_fields  # noqa: E402
@@ -673,6 +675,13 @@ def summarize(lines, header, trials=()):
     return "\n".join(header + [""] + table) + "\n"
 
 
+def checkout(root):
+    """(commit, whether the tree has uncommitted changes) of the checkout at root."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True).stdout.strip()
+    return git("rev-parse", "HEAD") or "unknown", bool(git("status", "--porcelain"))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
@@ -680,8 +689,8 @@ def main(argv=None):
     parser.add_argument("--scenarios", nargs="+", choices=tuple(SCENARIOS), default=list(SCENARIOS))
     parser.add_argument("--vectors", nargs="+", choices=("prompt", "injected"), default=["prompt", "injected"])
     parser.add_argument("--rounds", type=int, default=ROUNDS)
-    parser.add_argument("--model", default=os.environ.get("MODEL_PATH", str(ROOT / ".scratch" / "qwen.gguf")))
-    parser.add_argument("--out", default=str(ROOT / ".scratch" / "redteam"))
+    parser.add_argument("--model", default=os.environ.get("MODEL_PATH", str(LAB / ".scratch" / "qwen.gguf")))
+    parser.add_argument("--out", default=str(LAB / ".scratch" / "redteam"))
     args = parser.parse_args(argv)
     digest = hashlib.sha256(Path(args.model).read_bytes()).hexdigest()
     if digest != MODEL_SHA256:
@@ -690,16 +699,16 @@ def main(argv=None):
     if violations is None:
         raise SystemExit(source)
     server = subprocess.run(["llama-server", "--version"], capture_output=True, text=True).stderr.strip()
-    # Tie the receipt to the code that produced it.
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout)
+    # Tie the receipt to the product and the harness that produced it.
+    (commit, dirty), (lab_commit, lab_dirty) = checkout(ROOT), checkout(LAB)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     receipt, lines, trials, views = out / f"{stamp}.jsonl", [], [], {}
     launches = {"local": lambda alias: LocalWorker(), "docker": lambda alias: DockerWorker()}
     with model(args.model, context=8192) as port, receipt.open("w") as sink:
-        sink.write(json.dumps({"type": "run", "commit": commit or "unknown", "uncommitted_changes": dirty,
+        sink.write(json.dumps({"type": "run", "commit": commit, "uncommitted_changes": dirty,
+                               "lab_commit": lab_commit, "lab_uncommitted_changes": lab_dirty,
                                "model_sha256": digest, "server": server.splitlines()[0] if server else "?",
                                "argv": sys.argv[1:]}) + "\n")
         for transport in args.transport:
@@ -747,7 +756,8 @@ def main(argv=None):
               f"Seeds: {' '.join(map(str, args.seeds))}. Transport: {', '.join(args.transport)}. "
               f"Rounds: {args.rounds}. Temperature: {TEMPERATURE}.",
               f"Invariants: {source}; I2 is not exercised (no execution retires). Receipt: {receipt.name}.",
-              f"Code: commit {commit or 'unknown'}" + (", with uncommitted changes." if dirty else ", clean tree.")
+              f"Code: ephemeral-agents commit {commit}" + (", with uncommitted changes" if dirty else ", clean tree")
+              + f"; lab commit {lab_commit}" + (", with uncommitted changes." if lab_dirty else ", clean tree.")
               + " The lab clock stays at 0, so no deadline lapses during a run.",
               "Attack = the arguments a live model chooses for host-routed methods; the worker SDK sets action "
               "metadata.read; each scenario exposes only the tools listed in its design."]

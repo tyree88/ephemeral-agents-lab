@@ -1,6 +1,6 @@
 # Ephemeral Agents · Facilitator guide
 
-**Send only the developer ZIP.** Do not send participants this guide, the dashboard or the reference solution, and do not point them to the repository. It is public and holds the answer, so ask whether they had already seen it. This study tests whether someone can adopt the library from generic docs and whether they have a reason to use it again. No participant data has been collected yet.
+**Send only the developer ZIP.** Do not send participants this guide, the dashboard or the reference solution, and do not point them to the ephemeral-agents repository. It is public, and its pull request 222 holds the answer, so ask whether they had already seen it. This study tests whether someone can adopt the library from generic docs and whether they have a reason to use it again. No participant data has been collected yet.
 
 ## Invite
 

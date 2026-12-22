@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 here = Path(__file__).resolve().parent
-root = here.parents[1]
+root = here.parents[1] / "ephemeral-agents"  # The pinned product checkout.
 parser = ArgumentParser()
 parser.add_argument("wheel", type=Path)
 parser.add_argument("out", type=Path)
@@ -14,7 +14,7 @@ args.out.mkdir(parents=True, exist_ok=True)
 with ZipFile(args.wheel) as wheel:
     if (wheel.read("authorization.py") != (root / "authorization.py").read_bytes()
             or any(name != "authorization.py" and ".dist-info/" not in name for name in wheel.namelist())):
-        raise SystemExit("Build a fresh core wheel from this checkout.")
+        raise SystemExit("Build a fresh core wheel from the pinned ephemeral-agents checkout.")
 with ZipFile(args.out / "EA-developer.zip", "w", ZIP_DEFLATED) as package:
     for name in ("app.py", "checks.py", "delivery.py", "README.md"):
         package.write(here / "developer" / name, name)

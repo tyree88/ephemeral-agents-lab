@@ -1,5 +1,5 @@
 // Run with node after installing the Playground's Playwright dependency and Chromium.
-const { chromium } = require('../../examples/example-app/node_modules/playwright')
+const { chromium } = require('../../ephemeral-agents/examples/example-app/node_modules/playwright')
 const { pathToFileURL } = require('node:url')
 const assert = require('node:assert/strict')
 

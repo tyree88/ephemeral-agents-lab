@@ -1,0 +1,3 @@
+[submodule "ephemeral-agents"]
+	path = ephemeral-agents
+	url = https://github.com/tyree88/ephemeral-agents.git

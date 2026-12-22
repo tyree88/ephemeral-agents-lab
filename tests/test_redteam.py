@@ -8,8 +8,8 @@ successes in the live run is not vacuous. These replays are never reported as li
 import unittest
 from unittest.mock import patch
 
+from examples.redteam.run import SCENARIOS, flips, invariants, judge, setup  # First: it adds the pinned product.
 from authorization import Authority, Conversations, Declassifier
-from examples.redteam.run import SCENARIOS, flips, invariants, judge, setup
 from scenario import LocalWorker
 
 
